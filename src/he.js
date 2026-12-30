@@ -18,6 +18,7 @@ function makeHe() {
   const exact = {};
   `Kollel Manager=מנהל הכולל
 Home=ראשי
+Save and send to fundraiser=שמור ושלח לגבאי
 Send to fundraiser=שלח לגבאי
 Send all to fundraiser=שלח את כולם לגבאי
 Add the fundraiser first, with a mobile number or email.=הוסף תחילה את הגבאי, עם מספר נייד או דוא״ל.

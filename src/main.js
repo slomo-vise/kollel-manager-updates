@@ -6,7 +6,7 @@ const { default: readExcel } = require('read-excel-file/node');
 const { App } = require('./app'), { makeHe } = require('./he');
 const L = require('./logic');
 const { Updater, usable } = require('./update');
-const VERSION = 10, RESTART = 75;
+const VERSION = 11, RESTART = 75;
 const PAGE = require('./page.html').replace('/*HEB*/', () => L.makeHeb.toString()).replace('/*HE*/', () => 'const makeHe=' + makeHe.toString() + ';');
 
 const cell = v => v === null || v === undefined ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'boolean' ? String(v) : v;
