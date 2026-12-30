@@ -48,6 +48,7 @@ class App {
       ALTER TABLE payments ADD COLUMN paid INTEGER NOT NULL DEFAULT 0; ALTER TABLE payments ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
       UPDATE payments SET paid=amount WHERE paid_on<>'';`));
     if (!this.all('PRAGMA table_info(donors)').some(c => c.name === 'jstart')) this.db.exec(`ALTER TABLE donors ADD COLUMN jstart TEXT NOT NULL DEFAULT ''`);
+    if (!this.all('PRAGMA table_info(fundraisers)').some(c => c.name === 'email')) this.db.exec(`ALTER TABLE fundraisers ADD COLUMN email TEXT NOT NULL DEFAULT ''`);
     if (this.updated) this.tx(() => {
       const wasLive = this.settings().live === 'yes';
       if (wasLive) this.set('live', 'no');
@@ -441,6 +442,24 @@ class App {
     if (!r.ok) fail(r.note);
   }
 
+  /** Sends a fundraiser what was written on the screen. Only to someone on the fundraisers list. Pressing Send is the go-ahead, so Test mode does not stop it. */
+  async tellFundraiser(o) {
+    const s = this.settings(), who = this.all('SELECT * FROM fundraisers WHERE id=?', Number(o.to))[0], body = String(o.body || '').replace(/\r/g, '').trim(), mail = o.way === 'mail';
+    if (!who) fail('Choose the fundraiser.');
+    if (!body) fail('There is nothing to send.');
+    if (body.length > 20000) fail('That message is too long.');
+    if (mail && !who.email) fail('This fundraiser has no email address. Add it in Settings.');
+    // One text can hold 1600 letters, so a long list goes in several, cut between lines.
+    const parts = []; let part = '';
+    for (const line of mail ? [] : body.match(/[^\n]{1,1400}|\n/g)) { if ((part + line).length > 1500) { parts.push(part.trim()); part = ''; } part += line; }
+    if (mail) parts.push(body); else if (part.trim()) parts.push(part.trim());
+    for (const [i, text] of parts.entries()) {
+      const r = mail ? await this.sendEmail(who.email, 'Donors to contact: ' + (s.kollel.trim() || 'Kollel'), text) : await this.sendSms(who.phone, text);
+      this.logText('Out', mail ? who.email : who.phone, who.name, text, r.note, r.sid);
+      if (!r.ok) fail(i ? `Only the first ${i} of ${parts.length} texts were sent. ${r.note}` : r.note);
+    }
+  }
+
   /* ---- Stripe ---- */
   async stripeCharges(key, since) {
     const out = []; let after = '';
@@ -608,8 +627,11 @@ class App {
       case 'fundraiser': {
         const phone = L.cleanPhone(o.phone);
         if (!String(o.name || '').trim() || !phone) fail('Enter a name and a valid mobile number.');
-        if (this.all('SELECT 1 FROM fundraisers WHERE phone=?', phone).length) fail('That number is already on the list.');
-        this.run('INSERT INTO fundraisers(name,phone) VALUES(?,?)', String(o.name).trim(), phone); break;
+        const email = String(o.email || '').trim().toLowerCase(); if (email && !L.isEmail(email)) fail('That email address does not look right.');
+        if (this.all('SELECT 1 FROM fundraisers WHERE phone=? AND id<>?', phone, id || 0).length) fail('That number is already on the list.');
+        if (id) this.run('UPDATE fundraisers SET name=?,phone=?,email=? WHERE id=?', String(o.name).trim(), phone, email, id);
+        else this.run('INSERT INTO fundraisers(name,phone,email) VALUES(?,?,?)', String(o.name).trim(), phone, email);
+        break;
       }
       case 'fundraiser-remove': this.run('DELETE FROM fundraisers WHERE id=?', id); break;
       case 'notice-done': this.run('UPDATE notices SET done=1 WHERE id=?', id); break;
@@ -626,6 +648,7 @@ class App {
       case 'sms': await this.connectSms(o); break;
       case 'mail': await this.connectMail(o); break;
       case 'sample': await this.sendSample(o); break;
+      case 'tell': await this.tellFundraiser(o); break;
       case 'stripe': await this.connectStripe(o); break;
       case 'stripe-place': this.tx(() => {
         const c = this.all('SELECT * FROM stripe WHERE id=?', String(o.id))[0];

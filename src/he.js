@@ -18,6 +18,23 @@ function makeHe() {
   const exact = {};
   `Kollel Manager=מנהל הכולל
 Home=ראשי
+Send to fundraiser=שלח לגבאי
+Send all to fundraiser=שלח את כולם לגבאי
+Add the fundraiser first, with a mobile number or email.=הוסף תחילה את הגבאי, עם מספר נייד או דוא״ל.
+Add fundraiser=הוסף גבאי
+Fundraiser=גבאי
+Send=שלח
+Copy=העתק
+Copied.=הועתק.
+It could not be copied.=אי אפשר להעתיק.
+Counts as 1 text=נחשב הודעה אחת
+You can press Copy and paste it into WhatsApp or an email.=אפשר ללחוץ "העתק" ולהדביק ב-WhatsApp או בדוא״ל.
+Some money has not been matched to a donor yet, so someone on this list may have paid. Check first.=יש מעות שעדיין לא נתברר מי נתנן, ואפשר שמישהו ברשימה זו כבר שילם. בדוק תחילה.
+Sent to the fundraiser.=נשלח לגבאי.
+Choose the fundraiser.=בחר את הגבאי.
+There is nothing to send.=אין מה לשלוח.
+That message is too long.=ההודעה ארוכה מדי.
+This fundraiser has no email address. Add it in Settings.=לגבאי זה אין כתובת דוא״ל. הוסף אותה ב"הגדרות".
 Send a test to yourself=שלח ניסיון לעצמך
 One sample reminder goes to you only. Donors are not touched, and Test mode stays on.=תזכורת אחת לדוגמה תישלח אליך בלבד. לתורמים לא נשלח דבר, ומצב ניסיון נשאר כמות שהוא.
 Your mobile=הטלפון הנייד שלך
@@ -387,6 +404,7 @@ Jewish months, 12 parts, nothing due in Adar I=חודשי ישראל, 12 חלק�
     P('(\\d+) donors behind today, ' + amt + ' in total(\\. In use now)?', (_, n, a, u) => `${n} תורמים חייבים היום, ${a} בסך הכול${u ? '. כך נוהגים עתה' : ''}`),
     P('This pledge year runs from (.+)', (_, d) => `שנת ההתחייבות היא מ-${he(d)}`), P('to (\\d.+)', (_, d) => `עד ${he(d)}`),
     P(', with ' + amt + ' left to pay\\. Anything unpaid carries over\\.', ', ונשארו $1 לשלם. מה שלא שולם עובר לשנה הבאה.'),
+    P('Send (\\d+) chosen to fundraiser', 'שלח $1 שנבחרו לגבאי'), P('Counts as (\\d+) texts', 'נחשב $1 הודעות'), P('Only the first (\\d+) of (\\d+) texts were sent\\. (.+)', (_, a, b, c) => `נשלחו רק ${a} מתוך ${b} הודעות. ${he(c)}`),
     P('Version (\\d+) is ready', 'גרסה $1 מוכנה'), P('You have the newest version \\((\\d+)\\)\\.', 'יש לך הגרסה החדשה ביותר ($1).'),
     P('File: (.+)', 'קובץ: $1'), P('Text: (.+)', 'הודעה: $1'), P('Failed: (.+)', 'לא נשלחה: $1'),
     P('(New donor|Update): (.+) for the year(, standing order)?(?:(, no phone number)|, phone number not valid \\((.*?)\\))?(?:, email not valid \\((.*)\\))?', (_, a, m, so, no, ph, em) => `${a === 'Update' ? 'עדכון' : 'תורם חדש'}: ${m} לשנה${so ? ', הוראת קבע' : ''}${no ? ', אין מספר טלפון' : ''}${ph ? `, מספר טלפון שאינו נכון (${ph})` : ''}${em ? `, דוא״ל שאינו נכון (${em})` : ''}`),
