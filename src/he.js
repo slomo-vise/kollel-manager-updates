@@ -18,6 +18,14 @@ function makeHe() {
   const exact = {};
   `Kollel Manager=מנהל הכולל
 Home=ראשי
+Send a test to yourself=שלח ניסיון לעצמך
+One sample reminder goes to you only. Donors are not touched, and Test mode stays on.=תזכורת אחת לדוגמה תישלח אליך בלבד. לתורמים לא נשלח דבר, ומצב ניסיון נשאר כמות שהוא.
+Your mobile=הטלפון הנייד שלך
+Your email address=כתובת הדוא״ל שלך
+Send test=שלח ניסיון
+Test sent. Check that it arrived.=הניסיון נשלח. בדוק אם הגיע.
+Test message=הודעת ניסיון
+Enter a mobile number.=כתוב מספר נייד.
 Total=סך הכול
 See all=הראה הכול
 To sort out=דברים הטעונים בירור

@@ -431,6 +431,16 @@ class App {
     catch (e) { return { ok: false, note: 'Failed: ' + e.message }; }
   }
 
+  /** One sample reminder, only to the phone or address typed in. It works in Test mode too, and touches no donor. */
+  async sendSample(o) {
+    const s = this.settings(), mail = o.way === 'mail', to = mail ? String(o.to || '').trim().toLowerCase() : L.cleanPhone(o.to);
+    if (mail ? !L.isEmail(to) : !L.canText(to)) fail(mail ? 'That email address does not look right.' : 'Enter a mobile number.');
+    const v = { name: 'Test Name', amount: '100', kollel: s.kollel.trim() || 'Kollel' }, text = 'TEST: ' + (mail ? s.emailText : s.reminder).replace(/\{(name|amount|kollel)\}/g, (_, k) => v[k]);
+    const r = mail ? await this.sendEmail(to, 'TEST: Your pledge to ' + v.kollel, text) : await this.sendSms(to, text);
+    this.logText('Out', to, 'Test message', text, r.note, r.sid);
+    if (!r.ok) fail(r.note);
+  }
+
   /* ---- Stripe ---- */
   async stripeCharges(key, since) {
     const out = []; let after = '';
@@ -615,6 +625,7 @@ class App {
       }
       case 'sms': await this.connectSms(o); break;
       case 'mail': await this.connectMail(o); break;
+      case 'sample': await this.sendSample(o); break;
       case 'stripe': await this.connectStripe(o); break;
       case 'stripe-place': this.tx(() => {
         const c = this.all('SELECT * FROM stripe WHERE id=?', String(o.id))[0];
