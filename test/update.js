@@ -1,0 +1,21 @@
+// Runs the real built program, updates it over a local web server, and checks the bad cases.
+const http=require('http'),fs=require('fs'),os=require('os'),path=require('path'),assert=require('assert'),{spawn}=require('child_process'),{sha}=require('../src/update');
+const code=fs.readFileSync(path.join(__dirname,'../dist/app.cjs'),'utf8'),V=+/var VERSION = (\d+);/.exec(code)[1],mk=n=>code.replace(`var VERSION = ${V};`,`var VERSION = ${n};`);
+const files={},put=(n,c,s)=>{files[`kollel-${n}.cjs`]=c;files['latest.json']=JSON.stringify({version:n,file:`kollel-${n}.cjs`,sha256:s||sha(c),notes:'New things'})};
+const dir=process.env.UP_DIR||fs.mkdtempSync(path.join(os.tmpdir(),'upd-')),P=process.env.UP_PORT||'4793',B=`http://localhost:${P}`,wait=ms=>new Promise(r=>setTimeout(r,ms));
+const get=p=>fetch(B+p).then(r=>r.json()).catch(()=>null),post=async(p,o={})=>{const r=await fetch(B+'/api/'+p,{method:'POST',headers:{'Content-Type':'application/json',Origin:B},body:JSON.stringify(o)});return{ok:r.ok,...await r.json()}};
+const until=async(v,s=25)=>{for(let i=0;i<s*4;i++){if((await get('/api/hello'))?.version===v)return;await wait(250)}throw new Error('never reached version '+v)};
+(async()=>{const web=http.createServer((q,r)=>{const f=files[q.url.slice(1)];r.writeHead(f?200:404);r.end(f)}).listen(0,'127.0.0.1');await wait(100);
+const [cmd,...args]=(process.env.UP_CMD||process.execPath+' '+path.join(__dirname,'../dist/app.cjs')).split(' ');let log='';
+const env={...process.env,KOLLEL_TEST:'',KOLLEL_DATA:process.env.UP_DATA||dir,KOLLEL_PORT:P,KOLLEL_NO_BROWSER:'1',KOLLEL_UPDATE_PLACE:`http://127.0.0.1:${web.address().port}/`};
+let kid;const open=()=>{kid=spawn(cmd,args,{env,stdio:['ignore','pipe','pipe'],detached:true});for(const s of [kid.stdout,kid.stderr])s.on('data',d=>log+=d)},shut=async()=>{try{process.kill(-kid.pid,'SIGKILL')}catch{}for(let i=0;i<40&&await get('/api/hello');i++)await wait(250)};
+try{open();await until(V);assert.match((await post('update-check')).error,/No updates/);
+await post('donor',{name:'D',pledge:'120',first_month:'2026-07'});const before=JSON.stringify((await get('/api/state')).donors);
+put(V+1,mk(V+1),'0'.repeat(64));assert.match((await post('update')).error,/not come out right/);
+put(V+1,'this is not a program');assert.match((await post('update')).error,/damaged/);
+put(V+1,mk(V+1));assert.equal((await post('update-check')).found.version,V+1);assert((await post('update')).ok);await until(V+1);
+let s=await get('/api/state');assert.equal(JSON.stringify(s.donors),before);assert.equal(s.settings.live,'no');assert.equal(s.update.found,null);assert(fs.readdirSync(path.join(dir,'backups')).some(f=>f.startsWith('before-update')));
+await shut();open();await until(V+1);console.log('ok   update, records kept, still updated after closing and opening');
+put(V+2,'process.exit(1)');assert((await post('update')).ok);await wait(1500);await until(V+1);assert.match(log,/did not start/);console.log('ok   a version that will not start is passed over');
+await shut();fs.appendFileSync(path.join(dir,'program',`kollel-${V+1}.cjs`),'//x');open();await until(V);console.log('ok   a changed file is never run');
+}catch(e){console.log('FAIL',e.stack,'\n',log);process.exitCode=1}finally{await shut();web.close();web.closeAllConnections()}})();

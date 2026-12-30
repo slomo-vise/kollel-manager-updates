@@ -1,0 +1,51 @@
+{
+ "name": "kollel-manager",
+ "productName": "Kollel Manager",
+ "version": "7.0.0",
+ "private": true,
+ "description": "Kollel Manager",
+ "author": "Kollel Manager",
+ "main": "app/main.js",
+ "devDependencies": {
+  "electron": "^45.8.3",
+  "electron-builder": "^26.18.0"
+ },
+ "build": {
+  "appId": "uk.kollelmanager.app",
+  "electronVersion": "45.8.3",
+  "electronDist": "dl/electron-v45.8.3-win32-x64.zip",
+  "files": [
+   "app/**/*"
+  ],
+  "extraResources": [
+   {
+    "from": "engine.cjs",
+    "to": "engine.cjs"
+   }
+  ],
+  "electronLanguages": [
+   "he",
+   "en-GB",
+   "en-US"
+  ],
+  "directories": {
+   "output": "out",
+   "buildResources": "."
+  },
+  "win": {
+   "icon": "icon.ico",
+   "target": "nsis"
+  },
+  "nsis": {
+   "oneClick": true,
+   "perMachine": false,
+   "createDesktopShortcut": "always",
+   "createStartMenuShortcut": true,
+   "shortcutName": "Kollel Manager",
+   "deleteAppDataOnUninstall": false,
+   "runAfterFinish": true,
+   "artifactName": "KollelManager-Setup-${version}.exe"
+  },
+  "publish": null
+ }
+}

@@ -1,0 +1,11 @@
+import {createRequire} from 'module';import {HDate,Sedra} from '@hebcal/core';const {H}=createRequire(import.meta.url)('../src/heb.js');
+const norm=s=>s.toLowerCase().replace(/[^a-z]/g,'');let n=0,bad=0,dbl=0,names={};
+const start=Date.UTC(1900,0,1)/864e5,end=Date.UTC(2200,0,1)/864e5;const mm={Tishrei:7,Cheshvan:8,Kislev:9,Teves:10,Shevat:11,Adar:12,'Adar I':12,'Adar II':13,Nissan:1,Iyar:2,Sivan:3,Tammuz:4,Av:5,Elul:6};
+for(let d=start;d<end;d++){const h=H.of(d),x=new Date(d*864e5),r=new HDate(new Date(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()));if(r.getFullYear()!==h.y||r.getMonth()!==mm[h.month]||r.getDate()!==h.d){if(bad++<5)console.log('date',x,h,r.toString())}n++;
+ if(x.getUTCDay()===6){const s=new Sedra(r.getFullYear(),false).lookup(r),w=H.week(d);const key=w.name.startsWith('Parshas ')?w.name.slice(8):'*'+w.name,ref=s.chag?'*'+s.parsha.join('-'):s.parsha.join('-');(names[key]??=new Set()).add(ref);if(key.split('-').length===2&&!s.chag&&s.parsha.length===2)dbl++;if((key[0]==='*')!==!!s.chag||(!s.chag&&s.parsha.length!==key.split('-').length)){if(bad++<9)console.log('parsha',x,key,ref)}}}
+console.log('days',n,'bad',bad,'doubles',dbl);for(const k in names)console.log(k,'=>',[...names[k]].join(' / '))
+// Hebrew letters and names, against the same calendar
+import {gematriya,Locale} from '@hebcal/hdate';const {he}=createRequire(import.meta.url)('../src/he.js');let wrong=0;const clean=x=>x.replace(/[\u0591-\u05c7]/g,'');
+for(let n=1;n<=30;n++)if(he(n+' Nissan 5787').split(' ')[0]!==gematriya(n)){wrong++;console.log(n,he(n+' Nissan 5787'),gematriya(n))}
+for(let y=5700;y<5900;y++)if(he('Shavuos '+y).split(' ')[1]!==gematriya(y%1000)){wrong++;console.log(y,he('Shavuos '+y),gematriya(y%1000))}
+console.log('letters wrong',wrong);const diff=new Set();for(let d=start;d<start+7300;d++){if(new Date(d*864e5).getUTCDay()!==6)continue;const x=new Date(d*864e5),r=new HDate(new Date(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate())),s=new Sedra(r.getFullYear(),false).lookup(r);if(s.chag)continue;const mine=he(H.week(d).name).replace('פרשת ',''),ref=s.parsha.map(p=>clean(Locale.gettext(p,'he')||p)).join('-');if(mine!==ref)diff.add(mine+' / '+ref)}console.log('names that differ in spelling:',[...diff].join('; '));

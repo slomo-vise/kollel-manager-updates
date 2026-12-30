@@ -1,0 +1,21 @@
+// Clicks through the real screens in a browser with made-up people.
+const {chromium}=require('playwright'),{spawn}=require('child_process'),fs=require('fs'),path=require('path'),os=require('os');
+const writeXlsx=require('write-excel-file/node').default;
+(async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kui-')),P='4792',out=path.join(__dirname,'../cache/ui/');
+const p=spawn('node',[path.join(__dirname,'../dist/app.cjs')],{env:{...process.env,KOLLEL_DATA:dir,KOLLEL_PORT:P,KOLLEL_NO_BROWSER:'1'},stdio:'inherit'});
+const b=await chromium.launch();try{const c=await b.newContext({viewport:{width:1200,height:850}}),g=await c.newPage();g.on('pageerror',e=>console.log('PAGE ERROR',e.message));g.on('console',m=>m.type()==='error'&&console.log('CONSOLE',m.text()));
+for(let i=0;i<30;i++)try{await g.goto('http://localhost:'+P);break}catch{await new Promise(r=>setTimeout(r,200))}
+await fetch('http://localhost:'+P+'/api/lang',{method:'POST',headers:{'Content-Type':'application/json',Origin:'http://localhost:'+P},body:'{"lang":"en"}'});await g.reload();
+const v=x=>({value:x,type:typeof x==='number'?Number:String}),mk=async(n,r)=>{await writeXlsx(r.map(x=>x.map(v))).toFile(path.join(dir,n));return path.join(dir,n)};
+const tab=t=>g.click(`nav button:has-text("${t}")`);
+const d1=await mk('donors.xlsx',[['Name','Mobile','Email','Amount Pladged','First month'],['Moshe Cohen','07700900001','m@example.com',1200,'Nov 2026'],['Dovid Cohen','07700900002','',600,'Oct 2026'],["Sara O'Brien <b>",'','s@example.com',432,'Dec 2026']]);
+await tab('Bring in');await g.setInputFiles('#file',d1);await g.click('text=Show me what');await g.waitForSelector('text=3 to save');await g.screenshot({path:out+'import.png',fullPage:true});await g.click('text=Save 3 donors');await g.waitForSelector('text=Saved 3');
+const d2=await mk('fund.xlsx',[['Donor','Oct 26','Nov 26','Dec 26'],['Moshe Cohen','',100,100],['D Cohen',50,50,'']]);
+await tab('Bring in');await g.setInputFiles('#file',d2);await g.click('text=Show me what');await g.waitForSelector('text=Who are these');await g.selectOption('[data-assign]',{index:1});await g.click('text=Use these choices');await g.waitForSelector('text=4 to save');await g.click('text=Save 4 donations');await g.waitForSelector('text=Saved 4');
+await tab('Kollel');await g.click('text=Add person');await g.fill('dialog [name=name]','A Weiss');await g.fill('dialog [name=weekly]','200');await g.click('dialog .btn >> nth=0');await g.waitForSelector('text=£0 paid');await g.fill('[data-earn]','182');await g.press('[data-earn]','Tab');await g.waitForSelector('strong:has-text("£182")');await g.check('[data-tick]');await g.waitForSelector('text=£182 paid');await g.screenshot({path:out+'kollel.png',fullPage:true});
+await tab('Settings');await g.fill('[name=kollel]','Kollel Example');await g.click('form[data-form=settings] .btn');await g.waitForSelector('#msg:has-text("Saved")');await g.screenshot({path:out+'settings.png',fullPage:true});
+await tab('Donations');await g.selectOption('[name=donor_id]',{index:1});await g.fill('[name=amount]','25');await g.click('form .btn');await g.waitForSelector('text=Typed in');await g.type('[data-in=q]','typed');if(await g.inputValue('[data-in=q]')!=='typed')console.log('SEARCH BROKEN');
+await g.fill('[data-in=q]','');await g.selectOption('[data-ch=gBy]','parsha');await g.waitForSelector('tr.grp');await g.screenshot({path:out+'donations.png',fullPage:true});await g.selectOption('[data-ch=gM]','Kislev');await g.selectOption('[data-ch=gBy]','month');await tab('Home');await g.waitForSelector('text=Who is behind');await g.screenshot({path:out+'home.png',fullPage:true});
+await tab('Call list');await g.screenshot({path:out+'calls.png',fullPage:true});await tab('Home');await g.click('main a >> nth=0');await g.waitForSelector('dialog[open]');await g.screenshot({path:out+'donor.png'});await g.click('dialog >> text=Close');
+await g.setViewportSize({width:390,height:800});for(const t of ['Home','Call list','Donors','Kollel','Settings']){await tab(t);const o=await g.evaluate(()=>document.documentElement.scrollWidth-innerWidth);if(o>0)console.log('OVERFLOW',t,o)}
+console.log('UI ok')}finally{await b.close();p.kill()}})().catch(e=>{console.log(e.message);process.exit(1)});

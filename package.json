@@ -1,0 +1,1 @@
+{"name":"kollel-manager","version":"1.0.0","private":true,"main":"src/main.js","dependencies":{"nodemailer":"^11.4.1","read-excel-file":"^9.3.33"},"devDependencies":{"@hebcal/core":"^7.0.1","esbuild":"^0.28.2","postject":"^1.0.0-alpha.6","write-excel-file":"^4.1.24"}}
