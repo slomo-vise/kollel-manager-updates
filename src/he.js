@@ -18,6 +18,21 @@ function makeHe() {
   const exact = {};
   `Kollel Manager=מנהל הכולל
 Home=ראשי
+Receipt=קבלה
+Receipts=קבלות
+Receipt given=ניתנה קבלה
+1 receipt to send=קבלה אחת לשלוח
+One receipt for all=קבלה אחת על הכול
+Wants receipts=מבקש קבלות
+Wants a receipt for every donation=מבקש קבלה על כל תרומה
+This is what donors see on a receipt.=כך יראה התורם על גבי הקבלה.
+Charity number, if there is one=מספר הצדקה (Charity), אם יש
+Thank you line=דברי תודה
+Send to=לשלוח אל
+Save this on the donor's page=לשמור זאת בדף התורם
+Receipt sent.=הקבלה נשלחה.
+That donation was not found.=התרומה לא נמצאה.
+One receipt can only be for one donor.=קבלה אחת אינה אלא לתורם אחד.
 Save and send to fundraiser=שמור ושלח לגבאי
 Send to fundraiser=שלח לגבאי
 Send all to fundraiser=שלח את כולם לגבאי
@@ -406,6 +421,7 @@ Jewish months, 12 parts, nothing due in Adar I=חודשי ישראל, 12 חלק�
     P('This pledge year runs from (.+)', (_, d) => `שנת ההתחייבות היא מ-${he(d)}`), P('to (\\d.+)', (_, d) => `עד ${he(d)}`),
     P(', with ' + amt + ' left to pay\\. Anything unpaid carries over\\.', ', ונשארו $1 לשלם. מה שלא שולם עובר לשנה הבאה.'),
     P('Send (\\d+) chosen to fundraiser', 'שלח $1 שנבחרו לגבאי'), P('Counts as (\\d+) texts', 'נחשב $1 הודעות'), P('Only the first (\\d+) of (\\d+) texts were sent\\. (.+)', (_, a, b, c) => `נשלחו רק ${a} מתוך ${b} הודעות. ${he(c)}`),
+    P('(\\d+) receipts to send', '$1 קבלות לשלוח'),
     P('Version (\\d+) is ready', 'גרסה $1 מוכנה'), P('You have the newest version \\((\\d+)\\)\\.', 'יש לך הגרסה החדשה ביותר ($1).'),
     P('File: (.+)', 'קובץ: $1'), P('Text: (.+)', 'הודעה: $1'), P('Failed: (.+)', 'לא נשלחה: $1'),
     P('(New donor|Update): (.+) for the year(, standing order)?(?:(, no phone number)|, phone number not valid \\((.*?)\\))?(?:, email not valid \\((.*)\\))?', (_, a, m, so, no, ph, em) => `${a === 'Update' ? 'עדכון' : 'תורם חדש'}: ${m} לשנה${so ? ', הוראת קבע' : ''}${no ? ', אין מספר טלפון' : ''}${ph ? `, מספר טלפון שאינו נכון (${ph})` : ''}${em ? `, דוא״ל שאינו נכון (${em})` : ''}`),

@@ -6,7 +6,7 @@ const nodemailer = require('nodemailer');
 const L = require('./logic');
 
 const DEFAULTS = {
-  kollel: '', live: 'no', wait: '7', gap: '14', maxText: '5000', noTextDates: '', tw_sid: '', tw_token: '', tw_from: '', lastDaily: '', lastPoll: '', lastWeek: '', lastBackup: '', lang: 'he', pledgeMode: 'ordinary', pledgeStart: 'before',
+  kollel: '', charity: '', charityAddress: '', receiptNote: 'Thank you for your donation.', live: 'no', wait: '7', gap: '14', maxText: '5000', noTextDates: '', tw_sid: '', tw_token: '', tw_from: '', lastDaily: '', lastPoll: '', lastWeek: '', lastBackup: '', lang: 'he', pledgeMode: 'ordinary', pledgeStart: 'before',
   channel: 'both', mail_host: 'smtp.gmail.com', mail_port: '465', mail_user: '', mail_pass: '', stripe_key: '', stripe_from: '', lastStripe: '',
   emailText: 'Hello {name},\n\nOur records show £{amount} outstanding on your pledge to {kollel}.\n\nIf you have already paid, please reply to let us know.\n\nThank you,\n{kollel}',
   reminder: 'Hello {name}, our records show £{amount} outstanding on your pledge to {kollel}. If you have already paid, please reply to let us know. Thank you. Reply STOP to opt out.',
@@ -49,6 +49,8 @@ class App {
       UPDATE payments SET paid=amount WHERE paid_on<>'';`));
     if (!this.all('PRAGMA table_info(donors)').some(c => c.name === 'jstart')) this.db.exec(`ALTER TABLE donors ADD COLUMN jstart TEXT NOT NULL DEFAULT ''`);
     if (!this.all('PRAGMA table_info(fundraisers)').some(c => c.name === 'email')) this.db.exec(`ALTER TABLE fundraisers ADD COLUMN email TEXT NOT NULL DEFAULT ''`);
+    if (!this.all('PRAGMA table_info(donors)').some(c => c.name === 'receipts')) this.db.exec(`ALTER TABLE donors ADD COLUMN receipts TEXT NOT NULL DEFAULT ''`); // the day they asked for receipts from
+    if (!this.all('PRAGMA table_info(donations)').some(c => c.name === 'receipt')) this.db.exec(`ALTER TABLE donations ADD COLUMN receipt TEXT NOT NULL DEFAULT ''`); // the day a receipt was given
     if (this.updated) this.tx(() => {
       const wasLive = this.settings().live === 'yes';
       if (wasLive) this.set('live', 'no');
@@ -425,10 +427,10 @@ class App {
     try { await this.mailer(this.mailOptions(s)).verify(); } catch { fail('The email account refused those details. For Gmail you need an app password, not your normal password.'); }
     this.tx(() => Object.entries(s).forEach(([k, v]) => this.set(k, v)));
   }
-  async sendEmail(to, subject, text) {
+  async sendEmail(to, subject, text, html) {
     const s = this.settings();
     if (!s.mail_user) return { ok: false, note: 'Email is not connected' };
-    try { await this.mailer(this.mailOptions(s)).sendMail({ from: { name: s.kollel, address: s.mail_user }, to, subject, text }); return { ok: true, note: 'Sent' }; }
+    try { await this.mailer(this.mailOptions(s)).sendMail({ from: { name: s.kollel, address: s.mail_user }, to, subject, text, ...(html ? { html } : {}) }); return { ok: true, note: 'Sent' }; }
     catch (e) { return { ok: false, note: 'Failed: ' + e.message }; }
   }
 
@@ -458,6 +460,39 @@ class App {
       this.logText('Out', mail ? who.email : who.phone, who.name, text, r.note, r.sid);
       if (!r.ok) fail(i ? `Only the first ${i} of ${parts.length} texts were sent. ${r.note}` : r.note);
     }
+  }
+
+  /* ---- receipts ---- */
+  /** A receipt for one donation, or for several from the same donor. It says only what is recorded, and makes no claim about Gift Aid. */
+  receipt(ids, note) {
+    const s = this.settings(), list = [...new Set((Array.isArray(ids) ? ids : []).map(Number))].map(id => this.all('SELECT * FROM donations WHERE id=? AND cancelled=0', id)[0]);
+    if (!s.kollel.trim()) fail('Enter the kollel name first.');
+    if (!list.length || list.some(g => !g)) fail('That donation was not found.');
+    if (new Set(list.map(g => g.donor_id)).size > 1) fail('One receipt can only be for one donor.');
+    list.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id);
+    const donor = this.all('SELECT * FROM donors WHERE id=?', list[0].donor_id)[0], total = list.reduce((a, g) => a + g.amount, 0), last = list.at(-1);
+    const no = list.length === 1 ? 'R' + last.id : `R${list[0].id}-${last.id}`, name = s.kollel.trim(), charity = s.charity.trim() ? 'Registered charity number ' + s.charity.trim() : '', thanks = String(note ?? s.receiptNote).trim().slice(0, 2000);
+    const gbp = p => '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), when = d => `${L.H.text(L.isoDay(d))} (${d.split('-').reverse().join('/')})`;
+    const text = [name, charity, s.charityAddress.trim(), '', 'RECEIPT ' + no, 'Received from: ' + donor.name, ...list.map(g => `${when(g.date)}: ${gbp(g.amount)}${g.method ? ' ' + g.method : ''}`), ...(list.length > 1 ? ['Total: ' + gbp(total)] : []), '', thanks].filter((l, i, a) => l || (i && a[i - 1])).join('\n').trim();
+    const short = `${name}: received with thanks ${gbp(total)} from ${donor.name}${list.length > 1 ? ` in ${list.length} donations, the last on` : ' on'} ${when(last.date)}. Receipt ${no}.${charity ? ' ' + charity + '.' : ''}`;
+    const e = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), td = 'padding:8px 0;border-bottom:1px solid #e1e6eb', r = td + ';text-align:right';
+    const html = `<div dir="ltr" style="font:15px/1.5 'Segoe UI',Arial,sans-serif;color:#1c2733;background:#fff;max-width:560px;text-align:left"><div style="border-bottom:3px solid #1a4a78;padding-bottom:12px;margin-bottom:16px"><div style="font-size:20px;font-weight:600">${e(name)}</div><div style="color:#5b6876;font-size:13px">${[charity, s.charityAddress.trim()].filter(Boolean).map(e).join('<br>')}</div></div>
+<div style="font-size:18px;font-weight:600">Receipt ${e(no)}</div><p style="margin:4px 0 16px">Received from <b>${e(donor.name)}</b>${donor.address ? '<br>' + e(donor.address) : ''}</p>
+<table style="width:100%;border-collapse:collapse"><tr><th style="${td};text-align:left">Date</th><th style="${td};text-align:left">How</th><th style="${r}">Amount</th></tr>${list.map(g => `<tr><td style="${td}">${e(when(g.date))}</td><td style="${td}">${e(g.method || '')}</td><td style="${r}">${gbp(g.amount)}</td></tr>`).join('')}<tr><td colspan="2" style="padding:10px 0;font-weight:600">Total</td><td style="padding:10px 0;text-align:right;font-weight:600">${gbp(total)}</td></tr></table>${thanks ? `<p style="margin:16px 0 0;white-space:pre-line">${e(thanks)}</p>` : ''}</div>`;
+    return { no, text, short, html, donor: donor.id, ids: list.map(g => g.id) };
+  }
+  /** Goes to the donor who asked, only when the button is pressed, so Test mode does not stop it. */
+  async sendReceipt(o) {
+    const r = this.receipt(o.ids, o.note), donor = this.all('SELECT * FROM donors WHERE id=?', r.donor)[0], mail = o.way === 'mail';
+    if (o.way !== 'print') {
+      const to = mail ? String(o.to || '').trim().toLowerCase() : L.cleanPhone(o.to);
+      if (mail ? !L.isEmail(to) : !L.canText(to)) fail(mail ? 'That email address does not look right.' : 'Enter a mobile number.');
+      const sent = mail ? await this.sendEmail(to, `Receipt ${r.no} from ${this.settings().kollel.trim()}`, r.text, r.html) : await this.sendSms(to, r.short);
+      this.logText('Out', to, donor.name, mail ? r.text : r.short, sent.note, sent.sid);
+      if (!sent.ok) fail(sent.note);
+      if (o.keep) this.run(`UPDATE donors SET ${mail ? 'email' : 'phone'}=? WHERE id=?${mail ? '' : " AND phone=''"}`, to, donor.id); // never replaces a phone number that is there
+    }
+    for (const id of r.ids) this.run('UPDATE donations SET receipt=? WHERE id=?', L.ymd(this.clock().day), id);
   }
 
   /* ---- Stripe ---- */
@@ -618,7 +653,12 @@ class App {
   async action(name, o) {
     const id = Number(o.id);
     switch (name) {
-      case 'donor': this.saveDonor(o); break;
+      case 'donor': {
+        const saved = this.saveDonor(o);
+        if (o.receipts === false) this.run(`UPDATE donors SET receipts='' WHERE id=?`, saved);
+        else if (o.receipts) this.run(`UPDATE donors SET receipts=? WHERE id=? AND receipts=''`, L.ymd(this.clock().day), saved);
+        break;
+      }
       case 'donation': this.addDonation(o); break;
       case 'cancel': this.run('UPDATE donations SET cancelled=? WHERE id=?', o.on ? 1 : 0, id); break;
       case 'person': this.tx(() => this.savePerson(o)); break;
@@ -649,6 +689,11 @@ class App {
       case 'mail': await this.connectMail(o); break;
       case 'sample': await this.sendSample(o); break;
       case 'tell': await this.tellFundraiser(o); break;
+      case 'receipt-view': return this.receipt(o.ids, o.note);
+      case 'receipt': await this.sendReceipt(o); break;
+      case 'receipt-settings':
+        if (!String(o.kollel || '').trim()) fail('Enter the kollel name first.');
+        this.tx(() => ['kollel', 'charity', 'charityAddress', 'receiptNote'].forEach(k => this.set(k, String(o[k] ?? '').trim()))); break;
       case 'stripe': await this.connectStripe(o); break;
       case 'stripe-place': this.tx(() => {
         const c = this.all('SELECT * FROM stripe WHERE id=?', String(o.id))[0];
